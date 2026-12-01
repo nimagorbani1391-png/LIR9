@@ -7,13 +7,14 @@ export type MyketPurchaseReceipt = {
   packageName: string;
   purchaseTime: number;
   purchaseState: number;
+  developerPayload: string;
   originalJson: string;
   signature: string;
 };
 
 type MyketBillingPlugin = {
   isAvailable(): Promise<{ configured: boolean; ready: boolean }>;
-  purchase(options: { sku: string }): Promise<MyketPurchaseReceipt>;
+  purchase(options: { sku: string; developerPayload: string }): Promise<MyketPurchaseReceipt>;
   restore(options: { sku: string }): Promise<{ owned: false } | MyketPurchaseReceipt>;
 };
 
@@ -25,9 +26,9 @@ export const myketBilling = {
     if (!Capacitor.isNativePlatform()) return { configured: false, ready: false };
     return NativeMyketBilling.isAvailable();
   },
-  async purchase(sku: string) {
+  async purchase(sku: string, developerPayload: string) {
     if (!Capacitor.isNativePlatform()) throw new Error("پرداخت مایکت فقط در نسخه اندروید در دسترس است.");
-    return NativeMyketBilling.purchase({ sku });
+    return NativeMyketBilling.purchase({ sku, developerPayload });
   },
   async restore(sku: string) {
     if (!Capacitor.isNativePlatform()) return { owned: false as const };
