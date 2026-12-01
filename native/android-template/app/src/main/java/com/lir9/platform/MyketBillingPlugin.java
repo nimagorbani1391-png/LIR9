@@ -53,9 +53,11 @@ public class MyketBillingPlugin extends Plugin {
 
     @PluginMethod public void purchase(PluginCall call) {
         String sku = call.getString("sku", "").trim();
+        String developerPayload = call.getString("developerPayload", "").trim();
         if (sku.isEmpty() || sku.equals("MYKET_VIP_SKU_NOT_CONFIGURED")) {
             call.reject("شناسه محصول VIP مایکت هنوز تنظیم نشده است."); return;
         }
+        if (developerPayload.isEmpty()) { call.reject("نشست امن خرید دریافت نشد."); return; }
         if (purchaseCall != null) { call.reject("یک عملیات پرداخت در حال انجام است."); return; }
         connect(call, () -> {
             Activity activity = getActivity();
@@ -69,7 +71,7 @@ public class MyketBillingPlugin extends Plugin {
                         pending.reject("پرداخت انجام نشد یا توسط کاربر لغو شد."); return;
                     }
                     resolvePurchase(pending, purchase);
-                }, "lir9-vip-forever");
+                }, developerPayload);
             } catch (Exception error) {
                 purchaseCall = null;
                 call.reject("امکان شروع پرداخت وجود ندارد: " + error.getMessage());
@@ -100,6 +102,7 @@ public class MyketBillingPlugin extends Plugin {
             data.put("packageName", purchase.getPackageName());
             data.put("purchaseTime", purchase.getPurchaseTime());
             data.put("purchaseState", purchase.getPurchaseState());
+            data.put("developerPayload", purchase.getDeveloperPayload());
             data.put("originalJson", purchase.getOriginalJson());
             data.put("signature", purchase.getSignature());
             JSObjectCompat.resolvePurchase(call, data.toString());
@@ -131,6 +134,7 @@ public class MyketBillingPlugin extends Plugin {
             result.put("packageName", source.optString("packageName"));
             result.put("purchaseTime", source.optLong("purchaseTime"));
             result.put("purchaseState", source.optInt("purchaseState"));
+            result.put("developerPayload", source.optString("developerPayload"));
             result.put("originalJson", source.optString("originalJson"));
             result.put("signature", source.optString("signature"));
             call.resolve(result);
