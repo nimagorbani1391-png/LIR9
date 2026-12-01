@@ -83,7 +83,7 @@ jobs:
           keytool -list -keystore "$RUNNER_TEMP/lir9-signing/lir9-v2.jks" -storepass "$KEYSTORE_PASSWORD" -alias "${{ secrets.LIR9_KEY_ALIAS }}" >/dev/null
 
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
       - name: Build web app
         run: npm run build
