@@ -719,10 +719,10 @@ function App() {
       setPaymentSubmitting(false);
     }
   };
-  const verifyMyketReceipt = async (receipt: MyketPurchaseReceipt) => {
+  const verifyMyketReceipt = async (receipt: MyketPurchaseReceipt, isRestore = false) => {
     if (!supabase) throw new Error("ارتباط با سرویس LIR9 برقرار نیست.");
     const { data, error } = await supabase.functions.invoke("verify-myket-purchase", {
-      body: { originalJson: receipt.originalJson, signature: receipt.signature },
+      body: { originalJson: receipt.originalJson, signature: receipt.signature, restore: isRestore },
     });
     if (error || data?.error || !data?.success) throw error ?? new Error(data?.error ?? "تأیید خرید ناموفق بود.");
     const { data: quota, error: quotaError } = await supabase.rpc("get_lirto_daily_usage");
@@ -765,7 +765,7 @@ function App() {
       if (error || config?.error || !config?.sku) throw error ?? new Error(config?.error ?? "بازیابی خرید آماده نشد.");
       const receipt = await myketBilling.restore(config.sku);
       if (!receipt.owned) throw new Error("خرید قبلی مایکت برای این حساب پیدا نشد.");
-      await verifyMyketReceipt(receipt);
+      await verifyMyketReceipt(receipt, true);
     } catch (caught) {
       setMyketError(caught instanceof Error ? caught.message : "بازیابی خرید مایکت انجام نشد.");
     } finally {
