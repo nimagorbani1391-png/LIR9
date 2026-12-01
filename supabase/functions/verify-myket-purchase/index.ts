@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
   const { data: authData, error: authError } = await userClient.auth.getUser(token);
   if (authError || !authData.user) return json({ error: "نشست کاربری معتبر نیست؛ دوباره وارد شو." }, 401, origin);
 
-  let body: { originalJson?: unknown; signature?: unknown };
+  let body: { originalJson?: unknown; signature?: unknown; restore?: unknown };
   try { body = await req.json(); } catch { return json({ error: "اطلاعات خرید نامعتبر است." }, 400, origin); }
   if (typeof body?.originalJson !== "string" || body.originalJson.length > 12000 ||
       typeof body?.signature !== "string" || body.signature.length > 4096) {
@@ -130,7 +130,7 @@ Deno.serve(async (req: Request) => {
 
   if (session.status === "pending") {
     const createdAt = new Date(session.created_at).getTime();
-    if (new Date(session.expires_at).getTime() <= Date.now() ||
+    if ((body.restore !== true && new Date(session.expires_at).getTime() <= Date.now()) ||
         purchaseTime < createdAt - 5 * 60 * 1000 ||
         purchaseTime > Date.now() + 5 * 60 * 1000) {
       return json({ error: "مهلت این نشست خرید تمام شده یا زمان رسید معتبر نیست." }, 400, origin);
