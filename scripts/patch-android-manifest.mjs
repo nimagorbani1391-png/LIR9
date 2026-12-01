@@ -18,15 +18,15 @@ if (!gradle.includes("maven.myket.ir")) {
 }
 if (!gradle.includes("ir.myket:billing:2.2")) gradle = gradle.replace(/dependencies\s*\{/, match => match + '\n    implementation "ir.myket:billing:2.2"');
 // Ensure every uploaded Myket release has a higher store version code.
-if (/versionCode\\s+\\d+/.test(gradle)) {
-  gradle = gradle.replace(/versionCode\\s+\\d+/, "versionCode 2");
+if (/versionCode\s+\d+/.test(gradle)) {
+  gradle = gradle.replace(/versionCode\s+\d+/, "versionCode 2");
 } else {
-  gradle = gradle.replace(/defaultConfig\\s*\\{/, 'defaultConfig {\\n        versionCode 2');
+  gradle = gradle.replace(/defaultConfig\s*\{/, 'defaultConfig {\n        versionCode 2');
 }
-if (/versionName\\s+["'][^"']+["']/.test(gradle)) {
-  gradle = gradle.replace(/versionName\\s+["'][^"']+["']/, 'versionName "1.0.1"');
+if (/versionName\s+["'][^"']+["']/.test(gradle)) {
+  gradle = gradle.replace(/versionName\s+["'][^"']+["']/, 'versionName "1.0.1"');
 } else {
-  gradle = gradle.replace(/defaultConfig\\s*\\{/, 'defaultConfig {\\n        versionName "1.0.1"');
+  gradle = gradle.replace(/defaultConfig\s*\{/, 'defaultConfig {\n        versionName "1.0.1"');
 }
 if (!gradle.includes("marketApplicationId")) {
   const publicKey = (process.env.MYKET_IAB_PUBLIC_KEY || "MYKET_PUBLIC_KEY_NOT_CONFIGURED").trim();
