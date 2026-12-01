@@ -4,6 +4,9 @@ const allowedOrigins = new Set([
   "https://lir9-platform.pages.dev",
   "https://nimagorbani1391-png.github.io",
   "http://localhost:5173",
+  "https://localhost",
+  "capacitor://localhost",
+  "http://localhost",
 ]);
 const headersFor = (origin: string | null) => ({
   "Access-Control-Allow-Origin": origin && allowedOrigins.has(origin) ? origin : "https://lir9-platform.pages.dev",
