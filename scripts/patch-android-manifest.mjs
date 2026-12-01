@@ -27,8 +27,11 @@ if (!gradle.includes("signingConfigs {")) {
   const signing = "\n    signingConfigs {\n        release {\n            storeFile file(System.getenv(\"LIR9_KEYSTORE_PATH\"))\n            storePassword System.getenv(\"LIR9_KEYSTORE_PASSWORD\")\n            keyAlias System.getenv(\"LIR9_KEY_ALIAS\")\n            keyPassword System.getenv(\"LIR9_KEY_PASSWORD\")\n        }\n    }\n";
   gradle = gradle.replace(/buildTypes\s*\{/, signing + '\n    buildTypes {');
 }
-if (!gradle.includes("signingConfig signingConfigs.release")) {
-  gradle = gradle.replace(/release\s*\{/, match => match + '\n            signingConfig signingConfigs.release');
+if (!/buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.release/.test(gradle)) {
+  gradle = gradle.replace(
+    /(buildTypes\s*\{[\s\S]*?release\s*\{)/,
+    '$1\n            signingConfig signingConfigs.release'
+  );
 }
 await writeFile(gradlePath, gradle, "utf8");
 console.log("Myket SDK, public key and release signing configured.");
