@@ -152,38 +152,70 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${groqKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "openai/gpt-oss-20b",
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
-        temperature: 0.5,
-        max_completion_tokens: 350,
-      }),
-    });
+    // Give LIRTO enough room for a complete teaching answer. If the model still
+    // reaches its token limit, continue from the exact stopping point automatically.
+    const completionMessages: Array<{ role: string; content: string }> = [
+      { role: "system", content: SYSTEM_PROMPT },
+      ...messages,
+    ];
+    const replyParts: string[] = [];
+    let finishReason = "length";
 
-    if (!groqResponse.ok) {
-      const errorText = await groqResponse.text();
-      console.error("Groq API error:", groqResponse.status, errorText.slice(0, 500));
-      await releaseQuota();
-      if (groqResponse.status === 429) {
-        return json({ error: "ظرفیت رایگان درخواست‌ها فعلاً پر شده؛ کمی بعد دوباره امتحان کن." }, 429);
+    for (let continuation = 0; continuation < 3; continuation++) {
+      const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${groqKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "openai/gpt-oss-20b",
+          messages: completionMessages,
+          temperature: 0.5,
+          max_completion_tokens: 1400,
+        }),
+      });
+
+      if (!groqResponse.ok) {
+        const errorText = await groqResponse.text();
+        console.error("Groq API error:", groqResponse.status, errorText.slice(0, 500));
+        await releaseQuota();
+        if (groqResponse.status === 429) {
+          return json({ error: "ظرفیت رایگان درخواست‌ها فعلاً پر شده؛ کمی بعد دوباره امتحان کن." }, 429);
+        }
+        return json({ error: "ارتباط با موتور هوش مصنوعی برقرار نشد. کمی بعد دوباره تلاش کن." }, 502);
       }
-      return json({ error: "ارتباط با موتور هوش مصنوعی برقرار نشد. کمی بعد دوباره تلاش کن." }, 502);
+
+      const result = await groqResponse.json();
+      const choice = result.choices?.[0];
+      const part = choice?.message?.content;
+      if (typeof part !== "string" || !part.trim()) {
+        await releaseQuota();
+        return json({ error: "پاسخ معتبری از موتور هوش مصنوعی دریافت نشد." }, 502);
+      }
+
+      replyParts.push(part.trim());
+      finishReason = choice.finish_reason ?? "stop";
+      if (finishReason !== "length") break;
+
+      completionMessages.push({ role: "assistant", content: part });
+      completionMessages.push({
+        role: "user",
+        content: "Continue the previous answer exactly from where it stopped. Do not repeat any previous text. Finish the explanation and all remaining points.",
+      });
     }
 
-    const result = await groqResponse.json();
-    const reply = result.choices?.[0]?.message?.content;
-    if (typeof reply !== "string" || !reply.trim()) {
+    const reply = replyParts.join("\n\n").trim();
+    if (!reply) {
       await releaseQuota();
       return json({ error: "پاسخ معتبری از موتور هوش مصنوعی دریافت نشد." }, 502);
     }
 
-    return json({ reply: reply.trim(), usage });
+    if (finishReason === "length") {
+      console.warn("LIRTO reached the maximum number of automatic continuation segments.");
+    }
+
+    return json({ reply, usage });
   } catch (error) {
     console.error("LIRTO function error:", error);
     await releaseQuota();
