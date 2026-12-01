@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "./lib/supabase";
+import { myketBilling, type MyketPurchaseReceipt } from "./lib/myketBilling";
 import { speakText, stopSpeaking, recognizeSpeech, stopRecognition } from "./lib/speech";
 import { areLearningStatesEqual, loadLearningState, saveLearningState, type LearningState } from "./lib/learningState";
 import { lessons, lessonContent, courseUnits, createOptionOrders } from "./data/curriculum";
@@ -670,6 +671,10 @@ function App() {
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [paymentSubmitted, setPaymentSubmitted] = useState(false);
   const [paymentError, setPaymentError] = useState("");
+  const [myketPurchasing, setMyketPurchasing] = useState(false);
+  const [myketRestoring, setMyketRestoring] = useState(false);
+  const [myketError, setMyketError] = useState("");
+  const [myketNotice, setMyketNotice] = useState("");
   const active = lessons.find(l => l.id === activeLesson);
   const progress = Math.round(completed.length / lessons.length * 100);
   const nextLesson = lessons.find(l => !completed.includes(String(l.id))) ?? lessons[0];
@@ -714,6 +719,60 @@ function App() {
       setPaymentSubmitting(false);
     }
   };
+  const verifyMyketReceipt = async (receipt: MyketPurchaseReceipt) => {
+    if (!supabase) throw new Error("ارتباط با سرویس LIR9 برقرار نیست.");
+    const { data, error } = await supabase.functions.invoke("verify-myket-purchase", {
+      body: { originalJson: receipt.originalJson, signature: receipt.signature },
+    });
+    if (error || data?.error || !data?.success) throw error ?? new Error(data?.error ?? "تأیید خرید ناموفق بود.");
+    const { data: quota, error: quotaError } = await supabase.rpc("get_lirto_daily_usage");
+    if (quotaError || !(quota as LirtoQuota | null)?.is_vip) {
+      throw new Error("خرید ثبت شد، اما بررسی دسترسی VIP کامل نشد. یک بار بازیابی خرید را اجرا کن.");
+    }
+    setLibraryIsVip(true);
+    setMyketNotice("اشتراک VIP برای همیشه روی این حساب فعال شد.");
+    setMyketError("");
+  };
+
+  const startMyketPurchase = async () => {
+    if (!supabase || !authSession?.user) { setMyketError("برای خرید ابتدا وارد حساب LIR9 شو."); return; }
+    if (myketPurchasing) return;
+    setMyketPurchasing(true); setMyketError(""); setMyketNotice("");
+    try {
+      const availability = await myketBilling.isAvailable();
+      if (!availability.configured) throw new Error("کلید عمومی مایکت هنوز برای نسخه اندروید تنظیم نشده است.");
+      const { data: session, error } = await supabase.functions.invoke("myket-prepare-purchase", { body: { action: "purchase" } });
+      if (error || session?.error || !session?.sku || !session?.developerPayload) {
+        throw error ?? new Error(session?.error ?? "آماده‌سازی خرید انجام نشد.");
+      }
+      const receipt = await myketBilling.purchase(session.sku, session.developerPayload);
+      await verifyMyketReceipt(receipt);
+    } catch (caught) {
+      setMyketError(caught instanceof Error ? caught.message : "پرداخت مایکت انجام نشد.");
+    } finally {
+      setMyketPurchasing(false);
+    }
+  };
+
+  const restoreMyketPurchase = async () => {
+    if (!supabase || !authSession?.user) { setMyketError("برای بازیابی خرید ابتدا وارد حساب LIR9 شو."); return; }
+    if (myketRestoring) return;
+    setMyketRestoring(true); setMyketError(""); setMyketNotice("");
+    try {
+      const availability = await myketBilling.isAvailable();
+      if (!availability.configured) throw new Error("کلید عمومی مایکت هنوز برای نسخه اندروید تنظیم نشده است.");
+      const { data: config, error } = await supabase.functions.invoke("myket-prepare-purchase", { body: { action: "restore" } });
+      if (error || config?.error || !config?.sku) throw error ?? new Error(config?.error ?? "بازیابی خرید آماده نشد.");
+      const receipt = await myketBilling.restore(config.sku);
+      if (!receipt.owned) throw new Error("خرید قبلی مایکت برای این حساب پیدا نشد.");
+      await verifyMyketReceipt(receipt);
+    } catch (caught) {
+      setMyketError(caught instanceof Error ? caught.message : "بازیابی خرید مایکت انجام نشد.");
+    } finally {
+      setMyketRestoring(false);
+    }
+  };
+
   useEffect(() => {
     if (!authLoading && authSession && new URLSearchParams(window.location.search).get("action") === "delete-account") {
       setTab("account");
@@ -1214,7 +1273,7 @@ function App() {
         </>}{tab === "library" && <ContentLibrary isVip={libraryIsVip} onUpgrade={() => go("vip")} listeningCompleted={listeningCompleted} listeningScores={listeningScores} onListeningProgressChange={(nextCompleted, nextScores) => { setListeningCompleted(nextCompleted); setListeningScores(nextScores); writeStore("lir9-listening-completed", nextCompleted); try { localStorage.setItem("lir9-listening-scores", JSON.stringify(nextScores)); } catch { /* local storage may be unavailable */ } }}/>}
         {tab === "vocabulary" && <><div className="page-intro"><span className="section-kicker">مرور و تثبیت</span><h1>دفتر لغت من</h1><p>لغت‌های مهم را ذخیره کن تا هر وقت خواستی دوباره مرورشان کنی.</p></div><div className="vocab-toolbar"><div className="vocab-count"><b>{saved.length}</b><span>لغت ذخیره‌شده</span><button className={showSavedOnly?"filter-chip active":"filter-chip"} onClick={()=>setShowSavedOnly(value=>!value)} aria-pressed={showSavedOnly}><Bookmark size={13}/>{showSavedOnly?"فقط ذخیره‌شده‌ها":"نمایش همه لغت‌ها"}</button></div><label className="search-field"><Search size={17}/><input aria-label="جست‌وجوی لغت، تلفظ یا معنی" value={search} onChange={e=>setSearch(e.target.value)} placeholder="جست‌وجوی لغت یا معنی"/></label></div><div className="vocab-list">{filteredWords.map(word=>{const isSaved=saved.includes(word.word);return <article className="vocab-row" key={word.word}><div className="vocab-word"><h3>{word.word}</h3><small>{word.phonetic}</small></div><div className="vocab-meaning"><b>{word.meaning}</b><span>{word.example}</span></div><button className={isSaved?"bookmark-button saved":"bookmark-button"} onClick={()=>toggleWord(word.word)} aria-label={isSaved?"حذف از لغت‌های ذخیره‌شده":"ذخیره لغت"}><Bookmark size={18} fill={isSaved?"currentColor":"none"}/></button><button className="sound-button" onClick={()=>speak(word.word)} aria-label="شنیدن تلفظ"><Volume2 size={17}/></button></article>})}{filteredWords.length===0&&<div className="empty-state"><Bookmark size={24}/><b>{showSavedOnly?"هنوز لغتی ذخیره نکرده‌ای.":"لغتی پیدا نشد."}</b><span>{showSavedOnly?"با زدن نشانک کنار هر لغت، آن را اینجا نگه دار.":"عبارت دیگری جست‌وجو کن یا فیلتر را تغییر بده."}</span></div>}</div><p className="local-note">لغت‌های ذخیره‌شده فقط روی همین دستگاه نگهداری می‌شوند.</p></>}
         {tab === "assistant" && <><div className="page-intro"><span className="section-kicker">همراه یادگیری</span><h1>دستیار LIRTO</h1><p>همیشه کنار تو؛ همراه هوشمند مسیر یادگیری زبان انگلیسی.</p></div><LirtoAssistant onUpgrade={() => go("vip")}/></>}
-        {tab === "vip" && <section className="vip-page"><div className="page-intro"><span className="section-kicker">پیشنهاد ویژه اعضای LIR9</span><h1>اشتراک VIP</h1><p>فرصتی ویژه برای همراهی جدی‌تر با مسیر یادگیری.</p></div><article className="vip-price-card"><div className="vip-card-glow"/><div className="vip-card-top"><span className="vip-crown"><Crown size={23}/></span><span className="vip-offer-tag">تخفیف شگفت‌انگیز 🎉</span></div><h2>اشتراک VIP</h2><p className="vip-card-subtitle">یک پیشنهاد ویژه برای مسیر یادگیری تو</p><div className="vip-price-area"><span className="vip-old-price">۸۹۰٬۰۰۰ تومان</span><div className="vip-current-price"><strong>۱۹۹٬۰۰۰</strong><span>تومان</span></div><span className="vip-discount">۷۸٪ تخفیف</span></div><div className="vip-divider"/><div className="vip-benefits"><h3>با اشتراک VIP چه چیزهایی به دست می‌آوری؟</h3><ul><li><CheckCircle2 size={17}/> دسترسی کامل به تمام مقاله‌های آموزشی</li><li><CheckCircle2 size={17}/> مطالعه همه داستان‌های کتابخانه</li><li><CheckCircle2 size={17}/> دسترسی به مکالمه‌های کاربردی انگلیسی</li><li><CheckCircle2 size={17}/> استفاده از آزمایشگاه شنیداری و تمرین‌های آن</li><li><CheckCircle2 size={17}/> گفت‌وگوی نامحدود با دستیار هوش مصنوعی LIRTO</li></ul></div><button className="vip-activate-button" onClick={()=>setPaymentDetailsOpen(value=>!value)} aria-expanded={paymentDetailsOpen}>فعال‌سازی اشتراک VIP <Crown size={17}/></button>
+        {tab === "vip" && <section className="vip-page"><div className="page-intro"><span className="section-kicker">پیشنهاد ویژه اعضای LIR9</span><h1>اشتراک VIP</h1><p>فرصتی ویژه برای همراهی جدی‌تر با مسیر یادگیری.</p></div><article className="vip-price-card"><div className="vip-card-glow"/><div className="vip-card-top"><span className="vip-crown"><Crown size={23}/></span><span className="vip-offer-tag">تخفیف شگفت‌انگیز 🎉</span></div><h2>اشتراک VIP</h2><p className="vip-card-subtitle">یک پیشنهاد ویژه برای مسیر یادگیری تو</p><div className="vip-price-area"><span className="vip-old-price">۸۹۰٬۰۰۰ تومان</span><div className="vip-current-price"><strong>۱۹۹٬۰۰۰</strong><span>تومان</span></div><span className="vip-discount">۷۸٪ تخفیف</span></div><div className="vip-divider"/><div className="vip-benefits"><h3>با اشتراک VIP چه چیزهایی به دست می‌آوری؟</h3><ul><li><CheckCircle2 size={17}/> دسترسی کامل به تمام مقاله‌های آموزشی</li><li><CheckCircle2 size={17}/> مطالعه همه داستان‌های کتابخانه</li><li><CheckCircle2 size={17}/> دسترسی به مکالمه‌های کاربردی انگلیسی</li><li><CheckCircle2 size={17}/> استفاده از آزمایشگاه شنیداری و تمرین‌های آن</li><li><CheckCircle2 size={17}/> گفت‌وگوی نامحدود با دستیار هوش مصنوعی LIRTO</li></ul></div>{myketBilling.isNative() && <div className="myket-vip-actions"><button className="vip-activate-button" type="button" onClick={() => void startMyketPurchase()} disabled={myketPurchasing || myketRestoring}>{myketPurchasing ? "در حال اتصال به مایکت…" : "خرید یک‌باره VIP با مایکت"} <Crown size={17}/></button><button className="vip-payment-continue" type="button" onClick={() => void restoreMyketPurchase()} disabled={myketPurchasing || myketRestoring}>{myketRestoring ? "در حال بازیابی…" : "بازیابی خرید قبلی مایکت"} <RotateCcw size={15}/></button>{myketError && <p className="payment-form-error" role="alert">{myketError}</p>}{myketNotice && <p className="payment-review-note" role="status">{myketNotice}</p>}</div>}<button className="vip-activate-button" onClick={()=>setPaymentDetailsOpen(value=>!value)} aria-expanded={paymentDetailsOpen}>فعال‌سازی اشتراک VIP <Crown size={17}/></button>
           {paymentDetailsOpen && <section className="vip-payment-details" aria-label="اطلاعات پرداخت">
             <span className="vip-payment-kicker">پرداخت کارت‌به‌کارت</span>
             <h3>واریز هزینه اشتراک</h3>
