@@ -76,6 +76,7 @@ jobs:
       - name: Restore Android signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.LIR9_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.LIR9_KEYSTORE_PASSWORD }}
         run: |
           mkdir -p "$RUNNER_TEMP/lir9-signing"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/lir9-signing/lir9-v2.jks"
