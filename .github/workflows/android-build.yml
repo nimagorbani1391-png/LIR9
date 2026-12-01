@@ -81,6 +81,7 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/lir9-signing/lir9-v2.jks"
           test -s "$RUNNER_TEMP/lir9-signing/lir9-v2.jks"
           echo "LIR9_KEYSTORE_PATH=$RUNNER_TEMP/lir9-signing/lir9-v2.jks" >> "$GITHUB_ENV"
+          keytool -list -keystore "$RUNNER_TEMP/lir9-signing/lir9-v2.jks" -storepass "$KEYSTORE_PASSWORD" -alias "${{ secrets.LIR9_KEY_ALIAS }}" >/dev/null
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
@@ -115,7 +116,6 @@ jobs:
       - name: Build signed release APK
         working-directory: android
         env:
-          LIR9_KEYSTORE_PATH: ${{ env.LIR9_KEYSTORE_PATH }}
           LIR9_KEYSTORE_PASSWORD: ${{ secrets.LIR9_KEYSTORE_PASSWORD }}
           LIR9_KEY_ALIAS: ${{ secrets.LIR9_KEY_ALIAS }}
           LIR9_KEY_PASSWORD: ${{ secrets.LIR9_KEY_PASSWORD }}
