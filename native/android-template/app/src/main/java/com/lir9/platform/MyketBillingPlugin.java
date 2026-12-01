@@ -1,7 +1,6 @@
 package com.lir9.platform;
 
 import android.app.Activity;
-import android.content.Intent;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -105,11 +104,6 @@ public class MyketBillingPlugin extends Plugin {
             data.put("signature", purchase.getSignature());
             JSObjectCompat.resolvePurchase(call, data.toString());
         } catch (Exception error) { call.reject("خواندن اطلاعات خرید مایکت ناموفق بود."); }
-    }
-
-    public static boolean handleActivityResult(int requestCode, int resultCode, Intent data) {
-        if (instance == null || instance.helper == null || !instance.ready) return false;
-        return instance.helper.handleActivityResult(requestCode, resultCode, data);
     }
 
     @Override protected void handleOnDestroy() {
