@@ -53,6 +53,11 @@ Deno.serve(async (req: Request) => {
   const packageName = Deno.env.get("MYKET_PACKAGE_NAME")?.trim() || "com.lir9.platform";
   if (!sku) return json({ error: "شناسه محصول VIP مایکت هنوز در تنظیمات سرور ثبت نشده است." }, 503, origin);
 
+  let action = "purchase";
+  try { const body = await req.json(); if (body?.action === "restore") action = "restore"; } catch { /* purchase remains the default action */ }
+
+  if (action === "restore") return json({ success: true, sku, packageName }, 200, origin);
+
   const admin = createClient(supabaseUrl, secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
