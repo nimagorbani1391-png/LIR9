@@ -61,7 +61,6 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.LIR9_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.LIR9_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.LIR9_KEY_PASSWORD }}
-          MYKET_PUBLIC_KEY: ${{ secrets.MYKET_IAB_PUBLIC_KEY }}
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
@@ -69,7 +68,6 @@ jobs:
           test -n "$KEYSTORE_PASSWORD" || { echo "::error::Missing LIR9_KEYSTORE_PASSWORD"; exit 1; }
           test -n "$KEY_ALIAS" || { echo "::error::Missing LIR9_KEY_ALIAS"; exit 1; }
           test -n "$KEY_PASSWORD" || { echo "::error::Missing LIR9_KEY_PASSWORD"; exit 1; }
-          test -n "$MYKET_PUBLIC_KEY" || { echo "::error::Missing MYKET_IAB_PUBLIC_KEY"; exit 1; }
           test -n "$SUPABASE_URL" || { echo "::error::Missing VITE_SUPABASE_URL"; exit 1; }
           test -n "$SUPABASE_KEY" || { echo "::error::Missing VITE_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
 
