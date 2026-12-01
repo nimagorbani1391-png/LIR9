@@ -77,12 +77,15 @@ jobs:
       - name: Add Capacitor Android platform
         run: npx cap add android
 
-      - name: Install LIR9 native Android speech bridges
+      - name: Install LIR9 native Android speech and Myket billing bridges
+        env:
+          MYKET_IAB_PUBLIC_KEY: ${{ secrets.MYKET_IAB_PUBLIC_KEY }}
         run: |
           TARGET="android/app/src/main/java/com/lir9/platform"
           mkdir -p "$TARGET"
           cp native/android-template/app/src/main/java/com/lir9/platform/NativeTtsPlugin.java "$TARGET/NativeTtsPlugin.java"
           cp native/android-template/app/src/main/java/com/lir9/platform/NativeSpeechPlugin.java "$TARGET/NativeSpeechPlugin.java"
+          cp native/android-template/app/src/main/java/com/lir9/platform/MyketBillingPlugin.java "$TARGET/MyketBillingPlugin.java"
           cp native/android-template/app/src/main/java/com/lir9/platform/MainActivity.java "$TARGET/MainActivity.java"
           node scripts/patch-android-manifest.mjs
 
