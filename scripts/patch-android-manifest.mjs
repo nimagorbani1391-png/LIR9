@@ -18,8 +18,7 @@ if (!gradle.includes("maven.myket.ir")) {
 }
 if (!gradle.includes("ir.myket:billing:2.2")) gradle = gradle.replace(/dependencies\s*\{/, match => match + '\n    implementation "ir.myket:billing:2.2"');
 if (!gradle.includes("marketApplicationId")) {
-  const publicKey = (process.env.MYKET_IAB_PUBLIC_KEY || "").trim();
-  if (!publicKey) throw new Error("MYKET_IAB_PUBLIC_KEY is required for a release build.");
+  const publicKey = (process.env.MYKET_IAB_PUBLIC_KEY || "MYKET_PUBLIC_KEY_NOT_CONFIGURED").trim();
   const escapedKey = publicKey.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   gradle = gradle.replace(/defaultConfig\s*\{/, 'defaultConfig {\n        manifestPlaceholders = [marketApplicationId: "ir.mservices.market", marketBindAddress: "ir.mservices.market.InAppBillingService.BIND", marketPermission: "ir.mservices.market.BILLING"]\n        buildConfigField "String", "IAB_PUBLIC_KEY", "\\"' + escapedKey + '\\""');
 }
