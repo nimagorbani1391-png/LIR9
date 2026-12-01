@@ -53,6 +53,10 @@ begin
        and v_purchase.user_id = p_user_id
        and v_purchase.order_id = p_order_id
        and v_purchase.purchase_token = p_purchase_token then
+      insert into public.lir9_user_plans (user_id, plan, expires_at, updated_at)
+      values (p_user_id, 'vip', null, v_now)
+      on conflict (user_id) do update
+        set plan = 'vip', expires_at = null, updated_at = excluded.updated_at;
       return jsonb_build_object('success', true, 'already_verified', true);
     end if;
     raise exception 'Purchase session not found';
@@ -61,6 +65,10 @@ begin
   if v_purchase.status = 'verified' then
     if v_purchase.user_id = p_user_id and v_purchase.order_id = p_order_id
        and v_purchase.purchase_token = p_purchase_token then
+      insert into public.lir9_user_plans (user_id, plan, expires_at, updated_at)
+      values (p_user_id, 'vip', null, v_now)
+      on conflict (user_id) do update
+        set plan = 'vip', expires_at = null, updated_at = excluded.updated_at;
       return jsonb_build_object('success', true, 'already_verified', true);
     end if;
     raise exception 'Purchase session already used';
