@@ -1,5 +1,54 @@
 /* LIR9 PWA service worker — Cloudflare Pages root deployment. */
-const CACHE_NAME = "lir9-shell-v5";
+let messaging = null;
+try {
+  importScripts("https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js");
+  importScripts("https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging-compat.js");
+  firebase.initializeApp({
+    apiKey: "AIzaSyAEwVm8kBW-9qRl3-EMCIPv3spcQEvHbL0",
+    authDomain: "lir9-6d47c.firebaseapp.com",
+    projectId: "lir9-6d47c",
+    storageBucket: "lir9-6d47c.firebasestorage.app",
+    messagingSenderId: "661296771428",
+    appId: "1:661296771428:web:1fbc7159d559a8e8be0a71",
+    measurementId: "G-NZFFJYY6CS"
+  });
+  messaging = firebase.messaging();
+  messaging.onBackgroundMessage((payload) => {
+    const title = payload.notification?.title || "LIR9";
+    return self.registration.showNotification(title, {
+      body: payload.notification?.body || "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: payload.data || {}
+    });
+  });
+} catch (error) {
+  console.error("LIR9 background push could not initialize:", error);
+}
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const rawUrl = event.notification.data?.url || "/";
+  let targetUrl = "/";
+  try {
+    const parsed = new URL(rawUrl, self.location.origin);
+    if (parsed.origin === self.location.origin) targetUrl = parsed.href;
+  } catch {
+    targetUrl = "/";
+  }
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if ("focus" in client) {
+        if ("navigate" in client) await client.navigate(targetUrl);
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow(targetUrl);
+  })());
+});
+
+const CACHE_NAME = "lir9-shell-v6";
 const APP_BASE = "/";
 const APP_SHELL = [
   "/",
