@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "./lib/supabase";
+import { enablePushNotifications } from "./lib/pushNotifications";
 import { speakText, stopSpeaking, recognizeSpeech, stopRecognition } from "./lib/speech";
 import { areLearningStatesEqual, loadLearningState, saveLearningState, type LearningState } from "./lib/learningState";
 import { lessons, lessonContent, courseUnits, createOptionOrders } from "./data/curriculum";
@@ -630,6 +631,9 @@ function App() {
   const [certificateIssuing, setCertificateIssuing] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
   const [signOutBusy, setSignOutBusy] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushError, setPushError] = useState("");
+  const [pushMessage, setPushMessage] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [learningStateReady, setLearningStateReady] = useState(false);
@@ -961,6 +965,21 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [authSession?.user.id, learningStateReady, completed, rewarded, lirBalance, saved, listeningCompleted, listeningScores, placementResult, a1FinalResult]);
 
+  const handleEnablePush = async () => {
+    if (!authSession || pushBusy) return;
+    setPushBusy(true);
+    setPushError("");
+    setPushMessage("");
+    try {
+      await enablePushNotifications();
+      setPushMessage("اعلان‌های LIR9 با موفقیت فعال شدند.");
+    } catch (error) {
+      setPushError(error instanceof Error ? error.message : "فعال‌سازی اعلان‌ها انجام نشد. دوباره تلاش کن.");
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
   const handleSignOut = async () => {
     if (!supabase || signOutBusy) return;
     const confirmed = window.confirm("آیا مطمئنی می‌خواهی از حساب کاربری LIR9 خارج شوی؟");
@@ -1253,6 +1272,15 @@ function App() {
             <div className="account-detail"><span className="account-detail-icon"><CalendarDays size={18}/></span><div><small>تاریخ ایجاد حساب</small><strong>{authSession.user.created_at ? new Date(authSession.user.created_at).toLocaleDateString("fa-IR", { year:"numeric", month:"long", day:"numeric" }) : "نامشخص"}</strong></div></div>
           </div>
           <p className="account-security-note"><LockKeyhole size={16}/> اطلاعات این بخش از حساب کاربری شما خوانده می‌شود.</p>
+          <section className="account-session-card account-push-card" aria-labelledby="account-push-title">
+            <div className="account-session-copy"><span className="section-kicker">به‌روزرسانی‌های LIR9</span><h2 id="account-push-title">اعلان‌های هوشمند</h2><p>برای دریافت اطلاعیه‌ها و یادآوری‌های LIR9، اعلان‌ها را روی این دستگاه فعال کن.</p>
+              {pushMessage && <p className="account-push-success" role="status">{pushMessage}</p>}
+              {pushError && <p className="account-push-error" role="alert">{pushError}</p>}
+            </div>
+            <button className="account-push-button" type="button" onClick={() => void handleEnablePush()} disabled={pushBusy || (typeof Notification !== "undefined" && Notification.permission === "granted")}>
+              <span>{pushBusy ? "در حال فعال‌سازی…" : typeof Notification !== "undefined" && Notification.permission === "granted" ? "اعلان‌ها فعال هستند" : "فعال‌سازی اعلان‌ها"}</span>
+            </button>
+          </section>
           <section className="account-session-card" aria-labelledby="account-session-title">
             <div className="account-session-copy"><span className="section-kicker">نشست کاربری</span><h2 id="account-session-title">مدیریت نشست کاربری</h2><p>برای پایان دادن به نشست فعلی و خروج امن از حساب LIR9 از این گزینه استفاده کن.</p></div>
             <button className="account-signout-button" type="button" onClick={handleSignOut} disabled={signOutBusy}>

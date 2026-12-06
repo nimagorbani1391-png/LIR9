@@ -1782,3 +1782,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold-bright);ou
 .payment-success h2{margin:0;color:#f0d58b;font-size:20px}
 .payment-success p{max-width:480px;margin:0;color:#b7b9ad;font-size:12px;line-height:2}
 @media(max-width:520px){.vip-payment-details{padding:14px}.vip-card-number{align-items:stretch;flex-direction:column}.vip-card-number bdi{text-align:center}.vip-card-number button{justify-content:center}.payment-confirmation-card{padding:16px}}
+
+/* Push notification controls in the account page */
+.account-push-card{border-color:rgba(207,174,104,.3)}
+.account-push-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:43px;padding:0 18px;border:1px solid rgba(220,190,123,.55);border-radius:10px;background:linear-gradient(135deg,#59451f,#3c321d);color:#f4dfaa;font:inherit;font-size:11px;font-weight:700;cursor:pointer;transition:transform .2s,border-color .2s,opacity .2s}
+.account-push-button:hover:not(:disabled){transform:translateY(-1px);border-color:#e0c47e}
+.account-push-button:focus-visible{outline:2px solid #d5b66d;outline-offset:3px}
+.account-push-button:disabled{opacity:.65;cursor:default}
+.account-push-success,.account-push-error{margin:8px 0 0!important;font-size:11px!important}
+.account-push-success{color:#a8d6ae!important}
+.account-push-error{color:#e6a49a!important}
+@media(max-width:560px){.account-push-button{width:100%}}
